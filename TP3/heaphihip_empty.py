@@ -9,7 +9,7 @@ class PriorityQueueError(Exception):
 class Heap:
     def __init__(self) -> None:
         """ initialiser le tas et fixer les attributs"""
-        self.tab = []
+        self.tab = [None]
         self.heap_size = 0
 
     def head(self) -> Content:
@@ -71,20 +71,37 @@ class PriorityQueue:
     def insert(self, key) -> None:
         """Insérer un élément dans la queue et maintenir 
         la propriété d'avoir la propriété max heap du tas"""
-        pass
+        self.heap.heap_size = self.heap.heap_size + 1
+        self.heap.tab.append(-infty)
+        self.increase_key(self.heap.heap_size, key)
 
     def maximum(self) -> Content:
         """Retourner l'élément maximal de la queue"""
-        pass
+        return self.heap.head()
 
     def extract_max(self) -> Content:
         """Enlever l'élément maximal de la queue"""
-        pass
+        if self.heap.heap_size < 1:
+            raise PriorityQueueError()
+        maxi = self.heap.tab[1]
+        self.heap.tab[1] = self.heap.tab[self.heap.heap_size]
+        self.heap.heap_size = self.heap.heap_size - 1
+        self.heap.tab = self.heap.tab[:-1]
+        self.heap.max_heapify(1)
+        return maxi
 
     def increase_key(self, i, key) -> None:
         """Modifier la valeur d'un élément à l'indice i 
         en la remplaçant par key"""
-        pass
+        if key < self.heap.tab[i]:
+            raise PriorityQueueError()
+        self.heap.tab[i] = key
+        while i > 1 and self.heap.tab[self.heap.parent(i)] < self.heap.tab[i]:
+            self.heap.tab[i], self.heap.tab[self.heap.parent(i)] = self.heap.tab[self.heap.parent(i)], self.heap.tab[i]
+            i = self.heap.parent(i)
+    
+    def __repr__(self):
+        return str(self.heap)
 
 
 if __name__ == "__main__":
@@ -110,7 +127,8 @@ if __name__ == "__main__":
     print("dequeue")
     for _ in range(10):
         top = q.extract_max()
-        # afficher top et le contenu de q
+        print(top)
+        print(q)
 
     try:
         q.extract_max()
@@ -121,4 +139,5 @@ if __name__ == "__main__":
     for _ in range(10):
         x = randint(1, 10)
         q.insert(x)
-        # afficher x et le contenu de q
+        print(x)
+        print(q)
