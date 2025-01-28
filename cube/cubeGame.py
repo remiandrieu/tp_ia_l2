@@ -213,7 +213,7 @@ class Plateau:
 
     def final(self) -> bool:
         """C'est gagné quand le terrain est vide"""
-        return all(self.terrain)
+        return not np.any(self.terrain)
 
 
 if __name__ == "__main__":
@@ -226,8 +226,16 @@ if __name__ == "__main__":
     print(t)
     t = t.gauche()
     print(t)
-    try :
-        t = t.gauche()
-    except:
-        print("erreur")
+    t = t.bas()
+    print(t)
+    t = t.droite()
+    print(t)
+    t = t.droite()
+    print(t)
+    t = t.droite()
+    print(t)
+    print(t.final())
+    t = t.bas()
+    print(t)
+    print(t.final())
 
