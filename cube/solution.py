@@ -91,10 +91,43 @@ def recherche_largeur(start: cb.Plateau) -> Union[None, list[str]]:
                     pass
     return node._solution_rec()
 
+def recherche_profondeur_bornee(start: cb.Plateau, limite_profondeur : int = 10) -> Union[None, list[str]]:
+    """Parcours en largeur"""
+    node_start = (Node(start), 0)
+    a_visiter = deque([node_start])
+    visites = set()
+    stop = False
+    while not stop:
+        node, profondeur = a_visiter.pop()
+        visites.add(node)
+        if node._plateau.final():
+            stop = True
+        elif (profondeur < limite_profondeur):
+            for action in node._actions:
+                try:
+                    node_action = Node(action(), node, action)
+                    if node_action not in visites and node_action not in a_visiter:
+                        a_visiter.append((node_action, profondeur+1))
+                except:
+                    pass
+    return node._solution_rec()
 
 if __name__ == "__main__":
     
     p = cb.Plateau()
+    
     p = p.droite()
-    solution = recherche_largeur(p)
-    print(solution)
+    solution_profondeur_bornee = recherche_profondeur_bornee(p)
+    print(solution_profondeur_bornee)
+
+    p = p.droite()
+    solution_profondeur_bornee = recherche_profondeur_bornee(p)
+    print(solution_profondeur_bornee)
+
+    p = p.droite()
+    solution_profondeur_bornee = recherche_profondeur_bornee(p)
+    print(solution_profondeur_bornee)
+
+    p = p.bas()
+    solution_profondeur_bornee = recherche_profondeur_bornee(p)
+    print(solution_profondeur_bornee)
