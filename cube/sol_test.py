@@ -59,3 +59,21 @@ def test_profondeur_bornee():
         print(sol)
         results.append(sol)
     assert(results == true_results)
+
+def test_astar():
+    true_results = [["None"],
+                    ['None', 'gauche', 'droite', 'gauche'],
+                    ["None", 'gauche', 'droite'],
+                    ['None', 'gauche', 'droite', 'gauche', 'gauche', 'droite'],
+                    ['None', 'bas', 'haut', 'haut', 'gauche', 'gauche'],
+                    ['None', 'haut', 'haut', 'gauche', 'gauche']]
+
+    terrains = prep()
+    results = []
+    for i in range(6):
+        terrain = terrains[i]
+        print(terrain)
+        sol = solution.Astar(terrain)
+        print(sol)
+        results.append(sol)
+    assert(results == true_results)
