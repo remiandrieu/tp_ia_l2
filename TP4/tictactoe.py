@@ -71,37 +71,12 @@ class Board:
     def alphabeta(self, player, alpha=-2, beta=2):
         # calcul de l'argmax
         if self.final():
-            return (None, self.utility(player))
-        
+            return (None, self.utility(player), alpha, beta)
         if player == 1:
-            max_ac = None
-            max_val = np.NINF
-            for a in self.actions():
-                self.trans(a, player)
-                pos, val = self.alphabeta(-player, alpha, beta)
-                if val > max_val:
-                    max_val = val
-                    max_ac = a
-                self.undo(a)
-                alpha = max(alpha, val)
-                if beta <= alpha:
-                    break
-            return (max_ac, val)
-        
+            ac, val, alpha2, beta2 = self.maxi_alphabeta(alpha, beta, player)
         else:
-            min_ac = None
-            min_val = np.Inf
-            for a in self.actions():
-                self.trans(a, player)
-                pos, val = self.alphabeta(-player, alpha, beta)
-                if val < min_val:
-                    min_val = val
-                    min_ac = a
-                self.undo(a)
-                beta = min(beta, val)
-                if beta <= alpha:
-                    break
-            return (min_ac, val)
+            ac, val, alpha2, beta2 = self.mini_alphabeta(alpha, beta, player)
+        return (ac, val, alpha2, beta2)
        
 
 
@@ -127,7 +102,7 @@ if __name__ == "__main__":
                 print("impossible move")
                 break
         else:
-            pos, val = b.alphabeta(player)
+            pos, val, alpha, beta = b.alphabeta(player)
             print(f"Machine plays: {pos}")
 
         b.trans(pos, player)
