@@ -36,24 +36,40 @@ class Board:
     def mini(self, player):
         # retourne la valeur minimale pour ce joueur
         # on utilise undo pour éviter de copier le board
-
-        pass
+        min_ac = None
+        min_val = np.Inf
+        for a in self.actions():
+            self.trans(a, player)
+            pos, val = self.minimax(-player)
+            if val < min_val:
+                min_val = val
+                min_ac = a
+            self.undo(a)
+        return (min_ac, min_val)
 
     def maxi(self, player):
         # retourne la valeur maximale pour ce joueur
         # on utilise undo pour éviter de copier le board
-        pass
+        max_ac = None
+        max_val = np.NINF
+        for a in self.actions():
+            self.trans(a, player)
+            pos, val = self.minimax(-player)
+            if val > max_val:
+                max_val = val
+                max_ac = a
+            self.undo(a)
+        return (max_ac, max_val)
 
     def minimax(self, player):
         # Argmax des mini de l'opposant
         if self.final():
-            return self.utility(player)
-        choix = []
-        for a in self.actions():
-            self.trans(a, player)
-            pos, val = self.minimax(-player)
-            self.undo(a)
-            choix.append(val)
+            return (None, self.utility(player))
+        if player == 1:
+            ac, val = self.maxi(player)
+        else:
+            ac, val = self.mini(player)
+        return (ac, val)
 
 
 if __name__ == "__main__":
