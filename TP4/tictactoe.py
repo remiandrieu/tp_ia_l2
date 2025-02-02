@@ -37,16 +37,71 @@ class Board:
     def mini_alphabeta(self, alpha, beta, player):
         # comme minimax mais en regardant alpha ou beta
         # pour couper
-        pass
+        min_ac = None
+        min_val = np.Inf
+        for a in self.actions():
+            self.trans(a, player)
+            pos, val, alpha2, beta2 = self.alphabeta(-player, alpha, beta)
+            if val < min_val:
+                min_val = val
+                min_ac = a
+            self.undo(a)
+            beta = min(beta, val)
+            if beta <= alpha:
+                break
+        return (min_ac, min_val, alpha, beta)
 
     def maxi_alphabeta(self, alpha, beta, player):
         # comme minimax mais en regardant alpha ou beta
         # pour couper
-        pass
+        max_ac = None
+        max_val = np.NINF
+        for a in self.actions():
+            self.trans(a, player)
+            pos, val, alpha2, beta2 = self.alphabeta(-player, alpha, beta)
+            if val > max_val:
+                max_val = val
+                max_ac = a
+            self.undo(a)
+            alpha = max(alpha, val)
+            if beta <= alpha:
+                break
+        return (max_ac, max_val, alpha, beta)
 
-    def alphabeta(self, player):
+    def alphabeta(self, player, alpha=-2, beta=2):
         # calcul de l'argmax
-        pass
+        if self.final():
+            return (None, self.utility(player))
+        
+        if player == 1:
+            max_ac = None
+            max_val = np.NINF
+            for a in self.actions():
+                self.trans(a, player)
+                pos, val = self.alphabeta(-player, alpha, beta)
+                if val > max_val:
+                    max_val = val
+                    max_ac = a
+                self.undo(a)
+                alpha = max(alpha, val)
+                if beta <= alpha:
+                    break
+            return (max_ac, val)
+        
+        else:
+            min_ac = None
+            min_val = np.Inf
+            for a in self.actions():
+                self.trans(a, player)
+                pos, val = self.alphabeta(-player, alpha, beta)
+                if val < min_val:
+                    min_val = val
+                    min_ac = a
+                self.undo(a)
+                beta = min(beta, val)
+                if beta <= alpha:
+                    break
+            return (min_ac, val)
        
 
 
