@@ -10,6 +10,8 @@ def gini(nb_total: int, nb: int) -> float:
     calcule le score de gini pour un échantillon contenant nb_total
     éléments dont nb sont de classe 1 et le reste de classe 0.
     """
+    if nb_total == 0:
+        return 0
     p = nb/nb_total
     return 2 * p * (1 - p)
 
@@ -68,8 +70,8 @@ class Dataset:
 
     def majority(self, start: int, end: int) -> int:
         """ returns the majority class of samples between start and end  """
-        a, b, c = self.get_nb_pos(-1, start, end)
-        if c > end-start-c:
+        pa, pna, a = self.get_nb_pos(-1, start, end)
+        if a > end-start-a:
             return 1
         else :
             return 0
@@ -83,6 +85,12 @@ class Dataset:
                 same = False
                 break
         return same
+    
+    def __repr__(self):
+        res = ""
+        for l in self.data:
+            res += str(l) + "\n"
+        return res
 
 
 
@@ -120,14 +128,38 @@ class Node:
         """ computes the gini score for the dataset and attribute as 
         P[x_a=1]Gini(P[y=1|x_a=1]) + P[x_a=0]Gini(P[y=1|x_a=0])
         """
-        pass
+        pa, pna, a = self.dataset.get_nb_pos(attribute, self.start, self.end)
+        nb = self.end - self.start
+        return a/nb * gini(a, pa) + (1-a/nb) * gini(nb-a, pna)
 
     def set_best_attribute(self) -> None:
         """ computes the best attribute """
-        pass
+        att_mini = -1
+        mini = 2
+        for a in range(len(self.attributes)):
+            score_gini_a = self.score_gini(a)
+            if score_gini_a < mini:
+                mini = score_gini_a
+                att_mini = a
+        self.best_attribute = att_mini
 
     def build_tree(self, max_level: Optional[int] = None) -> None:
-        pass
+        if self.dataset.same_class(self.start, self.end) or len(self.attributes) == 0:
+            self.label = self.dataset.majority(self.start, self.end)
+            return None
+        
+        self.set_best_attribute()
+        n = self.dataset.sort(self.start, self.end, self.best_attribute)
+
+        if self.level == max_level or n == self.start or n == self.end:
+            self.label = self.dataset.majority(self.start, self.end)
+            return None
+        
+        self.label = self.dataset.majority(self.start, self.end)
+        self.tree0 = Node(self.dataset, start=self.start, end=n, attributes=self.attributes.copy().remove(self.best_attribute), level=self.level+1)
+        self.tree0.build_tree(max_level)
+        self.tree1 = Node(self.dataset, start=n, end=self.end, attributes=self.attributes.copy().remove(self.best_attribute), level=self.level+1)
+        self.tree1.build_tree(max_level)
 
     def __str__(self) -> str:
         try:
@@ -154,6 +186,7 @@ def dtree(filename: str) -> Node:
 if __name__ == "__main__":
     d = Dataset()
     d.load("test_large.data")
-    print(d.data)
-    print(d.attributes)
-    # print(d)
+    n = Node(d)
+    n.build_tree()
+    print(n)
+    print(d)

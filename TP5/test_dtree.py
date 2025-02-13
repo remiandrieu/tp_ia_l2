@@ -62,3 +62,29 @@ def test_same_class():
     d.load("test_large.data")
     assert(d.same_class(5, 8))
     assert(not d.same_class(5, 9))
+
+def test_score_gini():
+    d = dtree.Dataset()
+    d.load("test_large.data")
+    n = dtree.Node(d, 5, 10)
+    assert(n.score_gini(1) == 4/15)
+
+def test_set_best_attribute():
+    d = dtree.Dataset()
+    d.load("test_large.data")
+    n = dtree.Node(d)
+    n.set_best_attribute()
+    assert(n.best_attribute == 1)
+
+nstr = """x_1=0? (classe 1):
+    : classe 1
+  x_0=0? (classe 0):
+       : classe 0
+       : classe 0"""
+
+def test_build_tree():
+    d = dtree.Dataset()
+    d.load("test_large.data")
+    n = dtree.Node(d)
+    n.build_tree()
+    assert(n.__str__() == nstr)
