@@ -17,6 +17,34 @@ def gini(nb_total: int, nb: int) -> float:
 
 
 class Dataset:
+    def load(self, filename: str) -> None:
+        """loads a file, containing a comma separated list of values. 
+        The first line contains the column names. All other values are binary : 0 or 1. 
+        Raises an DatasetException if the format in incorrect """
+        with open(filename) as f:
+            self.columns = [v.strip() for v in f.readline().strip().split(',')]
+            self.attributes = set(range(len(self.columns)-1))
+            n = len(self.columns)
+            self.data = []
+            for line in f:
+                vec = []
+                for v in line.strip().split(","):
+                    v = v.strip()
+                    if v.isdigit():
+                        v = int(v)
+                    vec.append(v)
+                if len(vec) != n:
+                    raise DatasetException("Incorrect line", line, self.columns, vec)
+                self.data.append(vec)
+    
+    def __repr__(self):
+        res = ""
+        for l in self.data:
+            res += str(l) + "\n"
+        return res
+
+
+class BinaryDataset(Dataset):
     """ a matrix of binary values represented as 0 and 1 
       columns is the list of column names
       attributes is the set of column indexes
@@ -85,13 +113,24 @@ class Dataset:
                 same = False
                 break
         return same
-    
-    def __repr__(self):
-        res = ""
-        for l in self.data:
-            res += str(l) + "\n"
-        return res
 
+def One_hot_encoding(data: Dataset, attribute: int) -> BinaryDataset:
+    
+    res = BinaryDataset()
+    
+    values = []
+    for i in range(len(data.data)):
+        val = data.data[i][attribute]
+        if val not in values:
+            values.append(val)
+    
+    res.columns = data.columns[:attribute] + [data.columns[attribute] + "_" + val for val in values] + data.columns[attribute+1:]
+    
+    res.attributes = set([i for i in range(len(res.columns)-1)])
+
+    res.data = [data.data[i][:attribute] + [1 if data.data[i][attribute] == val else 0 for val in values] + data.data[i][attribute+1:] for i in range(len(data.data))] 
+
+    return res
 
 
 class Node:
@@ -175,18 +214,30 @@ class Node:
 
 
 def dtree(filename: str) -> Node:
-    dataset = Dataset()
+    dataset = BinaryDataset()
     dataset.load(filename)
     n = Node(dataset)
     n.build_tree()
-    return n    
+    return n
 
 
     
 if __name__ == "__main__":
-    d = Dataset()
+    d = BinaryDataset()
     d.load("test_large.data")
     n = Node(d)
     n.build_tree()
     print(n)
     print(d)
+
+    d2 = Dataset()
+    d2.load("test_ohe.data")
+    d2 = One_hot_encoding(d2, 1)
+    print(d2.columns)
+    print(d2)
+
+    d3 = Dataset()
+    d3.load("test_ohe_large.data")
+    d3 = One_hot_encoding(d3, 1)
+    print(d3.columns)
+    print(d3)
