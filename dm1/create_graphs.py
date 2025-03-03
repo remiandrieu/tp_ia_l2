@@ -118,32 +118,44 @@ class Node:
         return str(self.val) + " " + str(self.pred.val) + " " + str(self.path_cost)
 
 def RBFS(G : nx.Graph, node : Node, goal : Node, f_limit):
-    if node == goal:
-        return node, 0
-    
-    successors = [Node(n, node, node.path_cost+G[node.val][n]["weight"]) for n in list(G.neighbors(node.val))]
-    if len(successors) == 0:
-        return  None, np.inf
-    
-    for s in successors:
-        s.f = max(s.path_cost + heuristique(s.val, goal.val), node.f)
-    
-    while True:
-        successors.sort(key=lambda x: x.f)
-        best = successors[0]
 
-        if best.f > f_limit:
-            return None, best.f
-        
-        if len(successors) > 1:
-            alternative = successors[1].f
-        else:
-            alternative = np.inf
-        
-        result, best.f = RBFS(G, best, goal, min(f_limit, alternative))
+    visites = set()
 
-        if result is not None:
-            return result, best.f
+    def Recursive_Best_First_Search(G : nx.Graph, node : Node, goal : Node, f_limit):
+        visites.add(node.val)
+        
+        if node == goal:
+            return node, 0
+        
+        successors = []
+        for n in list(G.neighbors(node.val)):
+            if n not in visites:
+                successors.append(Node(n, node, node.path_cost+G[node.val][n]["weight"]))
+        
+        if len(successors) == 0:
+            return  None, np.inf
+        
+        for s in successors:
+            s.f = max(s.path_cost + heuristique(s.val, goal.val), node.f)
+        
+        while True:
+            successors.sort(key=lambda x: x.f)
+            best = successors[0]
+
+            if best.f > f_limit:
+                return None, best.f
+            
+            if len(successors) > 1:
+                alternative = successors[1].f
+            else:
+                alternative = np.inf
+            
+            result, best.f = Recursive_Best_First_Search(G, best, goal, min(f_limit, alternative))
+
+            if result is not None:
+                return result, best.f
+    
+    return Recursive_Best_First_Search(G, node, goal, f_limit)
 
 #____________________________________________________________________________
 """
@@ -189,8 +201,8 @@ if __name__ == '__main__':
     coordonees = coordinates("sgb128_xy.txt")
     x_coordonees, y_coordonees = [co[0] for co in coordonees], [co[1] for co in coordonees]
 
-    start = 2
-    end = 6
+    start = 1
+    end = 30
 
     sol_largeur = solution_largeur(G, start, end)
     sol_profondeur_bornee = solution_profondeur_bornee(G, start, end)
@@ -202,18 +214,22 @@ if __name__ == '__main__':
     print(sol_Astar)
     print(sol_rbfs)
 
-    '''
+    sol_affiche = sol_rbfs # Ici changer la solution à afficher
+
+    
     couleurs = {s: "blue" for s in G.nodes()}
-    for node in sol_rbfs:
+    for node in sol_affiche:
         couleurs[node] = "pink"
     nx.draw(G, node_color=couleurs.values())
-    '''
-
-    sol_affiche = sol_profondeur_bornee # Ici changer la solution à afficher
+    
+    
+    """
     plt.plot(x_coordonees, y_coordonees, 'o')
     for i in range(len(sol_affiche)-1):
         plt.plot((x_coordonees[sol_affiche[i]], x_coordonees[sol_affiche[i+1]]), 
                  (y_coordonees[sol_affiche[i]], y_coordonees[sol_affiche[i+1]]))
+    """
 
     plt.show()
+    
     nx.write_gml(G, "sgb128_dist-300.gml")
