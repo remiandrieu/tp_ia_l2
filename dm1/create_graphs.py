@@ -4,6 +4,7 @@ from typing import Union
 from collections import deque
 import numpy as np
 import heapq
+import time
 
 # Fichiers de graphes sont ici : https://people.math.sc.edu/Burkardt/datasets/cities/cities.html
 
@@ -201,34 +202,61 @@ if __name__ == '__main__':
     coordonees = coordinates("sgb128_xy.txt")
     x_coordonees, y_coordonees = [co[0] for co in coordonees], [co[1] for co in coordonees]
 
-    start = 1
-    end = 30
+    start = 4
+    end = 21
 
+    print("Parcours en largeur")
+    t1 = time.process_time()
+    for _ in range(100):
+        solution_largeur(G, start, end)
+    t2 = time.process_time()
     sol_largeur = solution_largeur(G, start, end)
-    sol_profondeur_bornee = solution_profondeur_bornee(G, start, end)
-    sol_Astar = solution_Astar(G,start,end)
-    sol_rbfs = solution_rbfs(G, start, end)
-
-    print(sol_profondeur_bornee)
     print(sol_largeur)
+    print("Temps :", t2-t1, "\n")
+    
+    print("Parcours en profondeur borné")
+    t1 = time.process_time()
+    for _ in range(100):
+        solution_profondeur_bornee(G, start, end)
+    t2 = time.process_time()
+    sol_profondeur_bornee = solution_profondeur_bornee(G, start, end)
+    print(sol_profondeur_bornee)
+    print("Temps :", t2-t1, "\n")
+    
+    print("Astar")
+    t1 = time.process_time()
+    for _ in range(100):
+        solution_Astar(G,start,end)
+    t2 = time.process_time()
+    sol_Astar = solution_Astar(G,start,end)
     print(sol_Astar)
+    print("Temps :", t2-t1, "\n")
+
+    print("RBFS")
+    t1 = time.process_time()
+    for _ in range(100):
+        solution_rbfs(G, start, end)
+    t2 = time.process_time()
+    sol_rbfs = solution_rbfs(G, start, end)
     print(sol_rbfs)
+    print("Temps :", t2-t1, "\n")
+
+    
 
     sol_affiche = sol_rbfs # Ici changer la solution à afficher
 
-    
+    """
     couleurs = {s: "blue" for s in G.nodes()}
     for node in sol_affiche:
         couleurs[node] = "pink"
     nx.draw(G, node_color=couleurs.values())
-    
-    
     """
+    
+
     plt.plot(x_coordonees, y_coordonees, 'o')
     for i in range(len(sol_affiche)-1):
         plt.plot((x_coordonees[sol_affiche[i]], x_coordonees[sol_affiche[i+1]]), 
                  (y_coordonees[sol_affiche[i]], y_coordonees[sol_affiche[i+1]]))
-    """
 
     plt.show()
     
