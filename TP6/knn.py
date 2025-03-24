@@ -19,6 +19,22 @@ def is_float(string):
     except ValueError:
         return False
 
+class DatasetIter:
+    def __init__(self, dataset: Dataset) -> None:
+        self.index = 0
+        self.dataset = dataset
+
+    def __iter__(self) -> DatasetIter:
+        return self
+
+    def __next__(self) -> tuple[list[float], str]:
+        ind = self.index
+        self.index += 1
+        if ind >= self.dataset.size:
+            raise StopIteration
+        return self.dataset.data[ind], self.dataset.target[ind]        
+
+
 class Dataset:
     """ A simple class for data sets. It contains 
     a list of examples (x,y) where x is a data point and y is a class (target).
@@ -50,7 +66,12 @@ class Dataset:
         """loads data from another dataset. Not optimal, It duplicate records!
         The data and target values at the indexes are inserted in this data set.
         """
-        pass
+        self.data = []
+        self.target = []
+        for i in indexes:
+            self.target.append(dataset.target[i])
+            self.data.append(dataset.data[i])
+        self.size = len(self.data)
 
     def split(self, prop: float=0.75, seed: int=0) -> tuple[Dataset, Dataset]:
         """Splits a data set in 2 parts and returns a couple of datasets d1, d2 
@@ -78,19 +99,10 @@ class Dataset:
         
         return d1, d2
 
-    def __iter__(self) -> Dataset:
+    def __iter__(self) -> DatasetIter:
         """The iterator definition. It will give all couples (x, y) in the data set"""
         # initialization of the index needed to enumerate all couples
-        self.ind_iter = 0
-        return self
-
-    def __next__(self) -> tuple[list[float], str]:
-        """next outputs the next couple (x,y) """
-        ind = self.ind_iter
-        self.ind_iter += 1
-        if ind >= self.size:
-            raise StopIteration
-        return self.data[ind], self.target[ind]
+        return DatasetIter(self)
 
     def __str__(self) -> str:
         """ A string representation of the data set"""

@@ -14,6 +14,21 @@ def is_float(string):
     except ValueError:
         return False
 
+class DatasetIter:
+    def __init__(self, dataset: Dataset) -> None:
+        self.index = 0
+        self.dataset = dataset
+
+    def __iter__(self) -> DatasetIter:
+        return self
+
+    def __next__(self) -> tuple[list[float], str]:
+        ind = self.index
+        self.index += 1
+        if ind >= self.dataset.size:
+            raise StopIteration
+        return self.dataset.data[ind], self.dataset.target[ind]        
+
 class Dataset:
     """ A simple class for data sets. It contains 
     a list of examples (x,y) where x is a data point and y is a class (target).
@@ -45,7 +60,12 @@ class Dataset:
         """loads data from another dataset. Not optimal, It duplicate records!
         The data and target values at the indexes are inserted in this data set.
         """
-        pass
+        self.data = []
+        self.target = []
+        for i in indexes:
+            self.target.append(dataset.target[i])
+            self.data.append(dataset.data[i])
+        self.size = len(self.data)
 
     def split(self, prop: float=0.75, seed: int=0) -> tuple[Dataset, Dataset]:
         """Splits a data set in 2 parts and returns a couple of datasets d1, d2 
@@ -76,26 +96,17 @@ class Dataset:
     def __iter__(self) -> Dataset:
         """The iterator definition. It will give all couples (x, y) in the data set"""
         # initialization of the index needed to enumerate all couples
-        self.ind_iter = 0
-        return self
-
-    def __next__(self) -> tuple[list[float], str]:
-        """next outputs the next couple (x,y) """
-        ind = self.ind_iter
-        self.ind_iter += 1
-        if ind >= self.size:
-            raise StopIteration
-        return self.data[ind], self.target[ind]
+        return DatasetIter(self)
     
     def sort(self, start: int, end: int, attribute: int) -> int:
         if (end-start > 1):
-            pivot = self.tab[start][attribute]
+            pivot = self.data[start][attribute]
             dg = start+1
             for i in range(start+1, end):
-                if self.tab[i][attribute] < pivot:
-                    self.tab[dg], self.tab[i] = self.tab[i], self.tab[dg]
+                if self.data[i][attribute] < pivot:
+                    self.data[dg], self.data[i] = self.data[i], self.data[dg]
                     dg += 1
-            self.tab[start], self.tab[dg-1] = self.tab[dg-1], self.tab[start]
+            self.data[start], self.data[dg-1] = self.data[dg-1], self.data[start]
             self.sort(start, dg-1, attribute)
             self.sort(dg, end, attribute)
 
@@ -127,29 +138,148 @@ class Node:
         self.point = point
         self.sag = sag
         self.sad = sad
+    
+    def __repr__(self):
+        return str(self.point)
 
 class Kdtree:
     
     def __init__(self, dataset: Dataset,
-                 distance: Callable[[list[float], list[float]], float]= euclidean_distance,
-                 k: int=3) -> None:
+                 k: int,
+                 distance: Callable[[list[float], list[float]], float]= euclidean_distance
+                 ) -> None:
         self.dataset = dataset
         self.distance = distance
         self.k = k
-        self.tree = None
+        self.tree = self.build(0, dataset.size)
 
-    def build(self, debut, fin, profondeur = 0):
-        if fin-debut == 1:
+    def build(self, debut, fin, profondeur=0):
+        if debut >= fin:  # ⚠️ Corrige la condition pour éviter d'ignorer des points
             return None
-        
+
         axe = profondeur % self.k
         self.dataset.sort(debut, fin, axe)
-        m = (debut+fin)//2
+        m = (debut + fin) // 2
+
         pointM = self.dataset.data[m]
 
-        noeud = Node(pointM,
-                     self.build(debut, m, profondeur+1),
-                     self.build(m+1, fin, profondeur+1))
+        # Création du nœud avec les bons sous-arbres
+        noeud = Node(
+            pointM,
+            self.build(debut, m, profondeur+1),   # ⚠️ Inclut bien la partie gauche
+            self.build(m+1, fin, profondeur+1)    # ⚠️ Inclut bien la partie droite
+        )
+        
         return noeud
 
 
+    def search(self, point, node=None, depth=0, best=None, best_dist=float('inf')):
+        """Recherche le plus proche voisin d'un point donné dans le KD-tree."""
+        if node is None:
+            node = self.tree  # Démarrer à la racine si aucun nœud n'est spécifié
+
+        if node is None:  # Cas où l'arbre est vide
+            return None, float('inf')
+
+        axis = depth % self.k  # Axe de comparaison
+
+        # Calcul de la distance actuelle
+        current_dist = self.distance(point, node.point)
+
+        # Mise à jour du meilleur voisin si nécessaire
+        if current_dist < best_dist:
+            best, best_dist = node, current_dist
+
+        # Déterminer la branche principale et secondaire
+        if point[axis] < node.point[axis]:  
+            best_node = node.sag
+            other_node = node.sad
+        else:
+            best_node = node.sad
+            other_node = node.sag
+
+        # Explorer la branche la plus probable
+        if best_node is not None:
+            best, best_dist = self.search(point, best_node, depth + 1, best, best_dist)
+
+        # Vérifier si l'autre sous-arbre doit être exploré
+        if other_node is not None:
+            # Vérifier si l'autre région peut contenir un voisin plus proche
+            if abs(point[axis] - node.point[axis]) < best_dist:
+                best, best_dist = self.search(point, other_node, depth + 1, best, best_dist)
+
+        return best, best_dist
+
+
+
+
+    def plot_tree(self, ax, node, depth=0, x_min=0, x_max=10, y_min=0, y_max=10):
+        """Trace les frontières du KD-tree avec des couleurs variant selon la profondeur."""
+        if node is None:
+            return
+
+        # Choisir une couleur en fonction de la profondeur
+        colors = ['r', 'g', 'b', 'm', 'c', 'y']  # Rouge, Vert, Bleu, Magenta, Cyan, Jaune
+        color = colors[depth % len(colors)]  # Sélection cyclique des couleurs
+
+        axis = depth % self.k
+        x, y = node.point
+
+        if axis == 0:
+            # Tracer une ligne verticale pour x
+            ax.plot([x, x], [y_min, y_max], linestyle='--', color=color, linewidth = 1)
+            # Appeler récursivement pour les sous-arbres
+            self.plot_tree(ax, node.sag, depth + 1, x_min, x, y_min, y_max)
+            self.plot_tree(ax, node.sad, depth + 1, x, x_max, y_min, y_max)
+        else:
+            # Tracer une ligne horizontale pour y
+            ax.plot([x_min, x_max], [y, y], linestyle='--', color=color, linewidth = 1)
+            # Appeler récursivement pour les sous-arbres
+            self.plot_tree(ax, node.sag, depth + 1, x_min, x_max, y_min, y)
+            self.plot_tree(ax, node.sad, depth + 1, x_min, x_max, y, y_max)
+
+
+if __name__ == '__main__':
+
+    d = Dataset()
+    d.load("iris_simple2.data")
+    kdtree = Kdtree(d, 2)
+    point_to_search = [5.0, 3.0]  # Exemple de point
+    nearest_neighbor = kdtree.search(point_to_search)[0].point
+    print(f"Le plus proche voisin de {point_to_search} est : {nearest_neighbor}")
+
+    fig = plt.figure()
+    ax = fig.add_subplot(111)
+    markers = {
+        "Iris-setosa" : "b",
+        "Iris-versicolor" : "r",
+        "Iris-virginica" : "g",
+    }
+    x_coords, y_coords = zip(*d.data)
+
+    x_min, x_max = min(x_coords), max(x_coords)
+    y_min, y_max = min(y_coords), max(y_coords)
+
+    # Ajouter une petite marge pour éviter d’avoir les lignes collées aux bords
+    margin = 0.5
+    x_min -= margin
+    x_max += margin
+    y_min -= margin
+    y_max += margin
+
+    # Affichage de l'arbre
+    kdtree.plot_tree(ax, kdtree.tree, x_min=x_min, x_max=x_max, y_min=y_min, y_max=y_max)
+
+    # Fixer les limites des axes
+    ax.set_xlim(x_min, x_max)
+    ax.set_ylim(y_min, y_max)
+
+    plt.axis("equal")
+    
+    c = [markers[y] for y in d.target]
+    img = ax.scatter(x_coords, y_coords, c=c)
+
+    ax.scatter(point_to_search[0], point_to_search[1])
+    ax.plot((point_to_search[0], nearest_neighbor[0]), (point_to_search[1], nearest_neighbor[1]))
+    
+    plt.show()
