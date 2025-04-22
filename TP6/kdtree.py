@@ -1,11 +1,16 @@
+# Une implémentation d'arbre KD en Python
+# Rémi ANDRIEU
+# Des portions de code sont à (dé)commenter pour obtenir différents affichages
+# Ce fichier est une version modifiée du KNN, donc le squelette fourni n'a pas été utilisé
+
 from __future__ import annotations
 from collections.abc import Callable
 from collections import Counter
-import csv
 import math
 import random
 import numpy as np
 import matplotlib.pyplot as plt
+import timeit
 
 def is_float(string):
     try:
@@ -105,8 +110,10 @@ class Dataset:
             for i in range(start+1, end):
                 if self.data[i][attribute] < pivot:
                     self.data[dg], self.data[i] = self.data[i], self.data[dg]
+                    self.target[dg], self.target[i] = self.target[i], self.target[dg]
                     dg += 1
             self.data[start], self.data[dg-1] = self.data[dg-1], self.data[start]
+            self.target[start], self.target[dg-1] = self.target[dg-1], self.target[start]
             self.sort(start, dg-1, attribute)
             self.sort(dg, end, attribute)
 
@@ -134,27 +141,27 @@ def euclidean_distance(x1:list[float], x2: list[float]) -> float:
 
 
 class Node:
-    def __init__(self, point, sag = None, sad = None):
+    def __init__(self, point, classe, sag = None, sad = None):
         self.point = point
+        self.classe = classe
         self.sag = sag
         self.sad = sad
     
     def __repr__(self):
-        return str(self.point)
+        return str(self.point) + f" ({self.classe})"
 
 class Kdtree:
     
     def __init__(self, dataset: Dataset,
-                 k: int,
                  distance: Callable[[list[float], list[float]], float]= euclidean_distance
                  ) -> None:
         self.dataset = dataset
         self.distance = distance
-        self.k = k
+        self.k = len(dataset.data[0])
         self.tree = self.build(0, dataset.size)
 
     def build(self, debut, fin, profondeur=0):
-        if debut >= fin:  # ⚠️ Corrige la condition pour éviter d'ignorer des points
+        if debut >= fin:
             return None
 
         axe = profondeur % self.k
@@ -162,35 +169,33 @@ class Kdtree:
         m = (debut + fin) // 2
 
         pointM = self.dataset.data[m]
+        classeM = self.dataset.target[m]
 
-        # Création du nœud avec les bons sous-arbres
         noeud = Node(
             pointM,
-            self.build(debut, m, profondeur+1),   # ⚠️ Inclut bien la partie gauche
-            self.build(m+1, fin, profondeur+1)    # ⚠️ Inclut bien la partie droite
+            classeM,
+            self.build(debut, m, profondeur+1),
+            self.build(m+1, fin, profondeur+1)
         )
         
         return noeud
 
 
     def search(self, point, node=None, depth=0, best=None, best_dist=float('inf')):
-        """Recherche le plus proche voisin d'un point donné dans le KD-tree."""
+        """Recherche le plus proche voisin d'un point donné dans le Kdtree."""
         if node is None:
-            node = self.tree  # Démarrer à la racine si aucun nœud n'est spécifié
+            node = self.tree
 
-        if node is None:  # Cas où l'arbre est vide
+        if node is None:
             return None, float('inf')
 
-        axis = depth % self.k  # Axe de comparaison
+        axis = depth % self.k
 
-        # Calcul de la distance actuelle
         current_dist = self.distance(point, node.point)
 
-        # Mise à jour du meilleur voisin si nécessaire
         if current_dist < best_dist:
             best, best_dist = node, current_dist
 
-        # Déterminer la branche principale et secondaire
         if point[axis] < node.point[axis]:  
             best_node = node.sag
             other_node = node.sad
@@ -198,17 +203,57 @@ class Kdtree:
             best_node = node.sad
             other_node = node.sag
 
-        # Explorer la branche la plus probable
         if best_node is not None:
             best, best_dist = self.search(point, best_node, depth + 1, best, best_dist)
 
-        # Vérifier si l'autre sous-arbre doit être exploré
         if other_node is not None:
-            # Vérifier si l'autre région peut contenir un voisin plus proche
             if abs(point[axis] - node.point[axis]) < best_dist:
                 best, best_dist = self.search(point, other_node, depth + 1, best, best_dist)
 
         return best, best_dist
+    
+    def search_n_nearest(self, point, n=1, node=None, depth=0, best_nodes=None, max_dist=float('inf')):
+        """Recherche les n plus proches voisins d'un point donné dans le Kdtree"""
+        if node is None:
+            node = self.tree
+            
+        if best_nodes is None:
+            best_nodes = []
+        
+        if node is None:
+            return best_nodes
+        
+        axis = depth % self.k
+        
+        current_dist = self.distance(point, node.point)
+        
+        if len(best_nodes) < n:
+            best_nodes.append((current_dist, node))
+            best_nodes.sort(key=lambda x: x[0])
+            max_dist = best_nodes[-1][0] if best_nodes else float('inf')
+        elif current_dist < max_dist:
+            best_nodes.append((current_dist, node))
+            best_nodes.sort(key=lambda x: x[0])
+            best_nodes = best_nodes[:n]
+            max_dist = best_nodes[-1][0]
+        
+        if point[axis] < node.point[axis]:
+            first_branch = node.sag
+            second_branch = node.sad
+        else:
+            first_branch = node.sad
+            second_branch = node.sag
+        
+        if first_branch is not None:
+            best_nodes = self.search_n_nearest(point, n, first_branch, depth + 1, best_nodes, max_dist)
+            max_dist = best_nodes[-1][0] if len(best_nodes) == n else float('inf')
+        
+        if second_branch is not None:
+            hyperplane_dist = abs(point[axis] - node.point[axis])
+            if hyperplane_dist < max_dist or len(best_nodes) < n:
+                best_nodes = self.search_n_nearest(point, n, second_branch, depth + 1, best_nodes, max_dist)
+        
+        return best_nodes
 
 
 
@@ -218,35 +263,93 @@ class Kdtree:
         if node is None:
             return
 
-        # Choisir une couleur en fonction de la profondeur
-        colors = ['r', 'g', 'b', 'm', 'c', 'y']  # Rouge, Vert, Bleu, Magenta, Cyan, Jaune
-        color = colors[depth % len(colors)]  # Sélection cyclique des couleurs
+        colors = ['r', 'g', 'b', 'm', 'c', 'y']
+        color = colors[depth % len(colors)]
 
         axis = depth % self.k
         x, y = node.point
 
         if axis == 0:
-            # Tracer une ligne verticale pour x
             ax.plot([x, x], [y_min, y_max], linestyle='--', color=color, linewidth = 1)
-            # Appeler récursivement pour les sous-arbres
             self.plot_tree(ax, node.sag, depth + 1, x_min, x, y_min, y_max)
             self.plot_tree(ax, node.sad, depth + 1, x, x_max, y_min, y_max)
         else:
-            # Tracer une ligne horizontale pour y
             ax.plot([x_min, x_max], [y, y], linestyle='--', color=color, linewidth = 1)
-            # Appeler récursivement pour les sous-arbres
             self.plot_tree(ax, node.sag, depth + 1, x_min, x_max, y_min, y)
             self.plot_tree(ax, node.sad, depth + 1, x_min, x_max, y, y_max)
 
+    
+    
+    def majority(self, neighbors: list[tuple[float, list[float],  str]]) ->  str:
+        """Return the majority class in the list of neighbors"""
+        return Counter([n[1].classe for n in neighbors]).most_common(1)[0][0]
+    
+    def predict(self, z: list[float], n) ->  str:
+        """Returns the predicted class associated with z"""
+        neighbours = self.search_n_nearest(z, n)
+        return self.majority(neighbours)
+    
+    def predict_plot(self, z: list[float], n) ->  str:
+        neighbours = self.search_n_nearest(z, n)
+        for neighbour in neighbours:
+            ax.plot([z[0], neighbour[1].point[0]], [z[1], neighbour[1].point[1]], [z[2], neighbour[1].point[2]])
+        return self.majority(neighbours)
+
+    
+    def score(self, dataset: Dataset, n: int) -> float:
+        """Computes the score of this knn on a data set. This is the accuracy."""
+        nb_correct = 0
+        it = iter(dataset)
+        for _ in range(dataset.size):
+            x, y_true = next(it)
+            y_prediction = self.predict(x, n)
+            if y_prediction == y_true:
+                nb_correct += 1
+        return nb_correct/dataset.size
+
 
 if __name__ == '__main__':
-
+    
+    # Affichage sur des les données fournies (4 dimensions) et les scores obtenus
+    
     d = Dataset()
-    d.load("iris_simple2.data")
-    kdtree = Kdtree(d, 2)
-    point_to_search = [5.0, 3.0]  # Exemple de point
-    nearest_neighbor = kdtree.search(point_to_search)[0].point
-    print(f"Le plus proche voisin de {point_to_search} est : {nearest_neighbor}")
+    d.load("iris.data")
+    ds1, ds2 = d.split(0.10)
+
+
+    kdtree = Kdtree(ds1)
+    print(kdtree.score(ds2, 9))
+    print(kdtree.score(ds1, 9))
+    kdtree = Kdtree(ds2)
+    print(kdtree.score(ds2, 9))
+    print(kdtree.score(ds1, 9))
+    print(timeit.timeit('kdtree.score(d, 9)', globals=globals(), number=10))
+
+    fig = plt.figure()
+    ax = fig.add_subplot(111, projection='3d')
+    markers = {
+        "Iris-setosa" : "b",
+        "Iris-versicolor" : "r",
+        "Iris-virginica" : "g",
+    }
+    x, y, z, s = zip(*ds2.data)
+    s = np.array(s)*20
+    c = [markers[y] for y in ds2.target]
+
+    img = ax.scatter(x, y, z, s=s, c=c)
+
+    knn = Kdtree(ds2)
+    p = ds1.data[13]
+    pred = knn.predict_plot(p, 9)
+    ax.scatter(p[0], p[1], p[2], s=p[3]*20, c=markers[pred], edgecolors="k")
+    
+    plt.show()
+    
+    # Affichage sur des données en 2 dimensions
+    """ 
+    d = Dataset()
+    d.load("iris_simple.data")
+    kdtree = Kdtree(d)
 
     fig = plt.figure()
     ax = fig.add_subplot(111)
@@ -260,26 +363,30 @@ if __name__ == '__main__':
     x_min, x_max = min(x_coords), max(x_coords)
     y_min, y_max = min(y_coords), max(y_coords)
 
-    # Ajouter une petite marge pour éviter d’avoir les lignes collées aux bords
     margin = 0.5
     x_min -= margin
     x_max += margin
     y_min -= margin
     y_max += margin
 
-    # Affichage de l'arbre
     kdtree.plot_tree(ax, kdtree.tree, x_min=x_min, x_max=x_max, y_min=y_min, y_max=y_max)
 
-    # Fixer les limites des axes
     ax.set_xlim(x_min, x_max)
     ax.set_ylim(y_min, y_max)
 
-    plt.axis("equal")
+    ax.set_aspect('equal')
     
     c = [markers[y] for y in d.target]
     img = ax.scatter(x_coords, y_coords, c=c)
-
-    ax.scatter(point_to_search[0], point_to_search[1])
-    ax.plot((point_to_search[0], nearest_neighbor[0]), (point_to_search[1], nearest_neighbor[1]))
+    
+    
+    point_to_search = [(x_max - x_min) * np.random.random_sample() + x_min, (y_max - y_min) * np.random.random_sample() + y_min]
+    nearest_neighbors = kdtree.search_n_nearest(point_to_search, 4)
+    print(kdtree.predict(point_to_search, 4))
+    for neighbor in nearest_neighbors:
+        ax.scatter(point_to_search[0], point_to_search[1], c="grey")
+        ax.plot((point_to_search[0], neighbor[1].point[0]), (point_to_search[1], neighbor[1].point[1]))
     
     plt.show()
+    """
+    
